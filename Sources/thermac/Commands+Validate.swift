@@ -56,10 +56,10 @@ extension Commands {
                 let diff = (day?.room).flatMap { d in night.map { signed(d - $0.room) } } ?? "—"
                 print("  \(pad(local.string(from: Date(timeIntervalSince1970: a.time)), 18)) "
                       + "\(pad(fmt((detailNumber(a.detail, "slept_s") ?? 0) / 3600, 1) + " h", 6)) "
-                      + "\(pad(fmt(median), 8)) \(pad(nightStr, 15)) \(pad(fmt(night.map { $0.tau / 3600 }, 1), 5)) | "
+                      + "\(pad(fmt(median), 8)) \(pad(nightStr, 15)) \(pad(night.map { n in n.tau.map { fmt($0 / 3600, 1) } ?? "flat" } ?? "—", 5)) | "
                       + "\(pad(fmt(awakeH, 1) + " h", 6)) \(pad(dayStr, 15)) \(diff)")
             }
-            print("\n  at-wake: median of consistent sensors at the anchor · night: sleep-cooling asymptote")
+            print("\n  at-wake: median of consistent sensors at the anchor · night: sleep-cooling asymptote (τ \"flat\": sensors had already settled at the room)")
             print("  day est: power-response fit over the awake period after the anchor (to the next session)")
         } catch {
             fail("\(error)")

@@ -186,7 +186,8 @@ extension Commands {
                 var series: [String: [(t: Double, value: Double)]] = [:]
                 for n in consistent { series[n] = try store.series(n, from: start, to: anchor.time + 1) }
                 if let night = CoolingFit.night(series, from: start) {
-                    print("  night       cooling asymptote \(fmt(night.room)) °C ± \(fmt(night.spread)) (MAD, \(night.sensors) sensors), τ ≈ \(fmt(night.tau / 3600, 1)) h")
+                    let how = night.settled == 0 ? "" : ", \(night.settled) already settled"
+                    print("  night       cooling asymptote \(fmt(night.room)) °C ± \(fmt(night.spread)) (MAD, \(night.sensors) sensors\(how)), τ ≈ \(night.tau.map { fmt($0 / 3600, 1) + " h" } ?? "—")")
                 }
             }
             let charging = input.charge.contains { $0 > 5 }
