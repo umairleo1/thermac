@@ -70,6 +70,45 @@ struct NightCoolingTests {
         let night = try #require(CoolingFit.night(series, from: sleepAt))
         #expect(abs(night.room - room) < 0.2, "room \(room): got \(night.room)")
         #expect(night.sensors == 2)
+        #expect(night.settled == 0, "a fittable cooling curve must use the fit")
+    }
+
+    /// DarkWake readings (every 15 min, 0.1 °C steps) of a sensor that cools from `from`
+    /// toward a room following `room(t)`, with time constant `tau`.
+    func darkWakeSeries(hours: Double, from: Double, tau: Double, room: (Double) -> Double) -> [(t: Double, value: Double)] {
+        var out: [(t: Double, value: Double)] = []
+        var temp = from, t = 0.0
+        while t <= hours * 3600 {
+            out.append((t, (temp * 10).rounded() / 10))
+            for _ in 0..<90 { temp += (room(t) - temp) * 10 / tau; t += 10 } // 15 min in 10-s steps
+        }
+        return out
+    }
+
+    /// Real case (2026-11-16): a cold room, the Mac at room temperature within the first
+    /// hour, then the sensors only follow the room as it warms 16.4 → 17.0 °C overnight.
+    /// No cooling curve is left to fit, so the night used to be dropped.
+    @Test func coldNightAlreadySettled() throws {
+        let room = { (t: Double) in 16.4 + 0.6 * min(t / (14 * 3600), 1) }
+        var series: [String: [(t: Double, value: Double)]] = [:]
+        for (i, tau) in [900.0, 1200, 1500].enumerated() {
+            series["s\(i)"] = darkWakeSeries(hours: 16, from: 24 + Double(i), tau: tau, room: room)
+        }
+        let night = try #require(CoolingFit.night(series, from: 0))
+        #expect(abs(night.room - 17.0) < 0.25, "got \(night.room)")
+        #expect(night.sensors == 3)
+        #expect(night.settled > 0, "the warming tail is no cooling curve")
+    }
+
+    @Test func settledLevel() {
+        let flat = darkWakeSeries(hours: 6, from: 17, tau: 1800, room: { _ in 17 })
+        #expect(abs((CoolingFit.settledLevel(flat) ?? .nan) - 17) < 0.05)
+        // Still cooling: τ 2 h, 4 °C above the room after 3 h.
+        let cooling = darkWakeSeries(hours: 3, from: 40, tau: 7200, room: { _ in 17 })
+        #expect(CoolingFit.settledLevel(cooling) == nil)
+        // Too short to tell (a 1.5-h nap).
+        let short = darkWakeSeries(hours: 1.5, from: 17, tau: 1800, room: { _ in 17 })
+        #expect(CoolingFit.settledLevel(short) == nil)
     }
 }
 
