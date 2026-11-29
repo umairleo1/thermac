@@ -86,9 +86,14 @@ extension CoolingFit {
         public let room: Double
         /// Median absolute deviation of the per-sensor asymptotes.
         public let spread: Double
-        /// Median slow time constant (s).
-        public let tau: Double
+        /// Median slow time constant (s) of the sensors whose cooling curve was fitted;
+        /// `nil` when every sensor had already settled.
+        public let tau: Double?
+        /// Sensors that contributed.
         public let sensors: Int
+        /// Of those, how many had already settled at the room temperature, so their level
+        /// was read directly instead of extrapolated (see `settledLevel`).
+        public let settled: Int
     }
 
     /// Room temperature from a sleep session: while asleep, power ≈ 0, so (unlike on an
@@ -96,24 +101,50 @@ extension CoolingFit {
     /// readings taken during DarkWake maintenance wakes trace the curve; the first
     /// `skip` seconds (fast modes) are dropped and a single exponential is fitted.
     ///
+    /// On a cold night the Mac can reach the room within the skipped hour; after that the
+    /// sensors only follow the room itself (on 2026-11-16 they drifted *up* 16.4 → 17.0 °C
+    /// as the room warmed), which is no cooling curve and fits nothing. A sensor that cannot
+    /// be fitted but has demonstrably **settled** contributes its settled level instead.
+    /// The fit keeps priority: a slowly cooling sensor can look flat while still above
+    /// the room (τ 3.8 h leaves ~0.3 °C of drift over 2 h), and only the fit corrects that.
+    ///
     /// Assumes the room itself stays roughly constant overnight; a room that cools at
     /// night (heating set-back) pulls the asymptote down and lengthens τ.
     public static func night(_ series: [String: [(t: Double, value: Double)]], from start: Double,
                              skip: Double = 3600) -> NightEstimate? {
-        var rooms: [Double] = [], taus: [Double] = []
+        var rooms: [Double] = [], taus: [Double] = [], settled = 0
         for (_, s) in series {
             let pts = s.filter { $0.t >= start + skip }
-            guard pts.count >= 8, let t0 = pts.first?.t,
-                  let fit = fit(times: pts.map { $0.t - t0 }, values: pts.map(\.value), model: .single),
-                  let tau = fit.tau.first, tau > 600, tau < 86400,
-                  fit.asymptote > 0, fit.asymptote < 40 else { continue }
-            rooms.append(fit.asymptote)
-            taus.append(tau)
+            if pts.count >= 8, let t0 = pts.first?.t,
+               let fit = fit(times: pts.map { $0.t - t0 }, values: pts.map(\.value), model: .single),
+               let tau = fit.tau.first, tau > 600, tau < 86400,
+               fit.asymptote > 0, fit.asymptote < 40 {
+                rooms.append(fit.asymptote)
+                taus.append(tau)
+            } else if let level = settledLevel(pts) {
+                rooms.append(level)
+                settled += 1
+            }
         }
         guard !rooms.isEmpty else { return nil }
         func median(_ v: [Double]) -> Double { let s = v.sorted(); return s[s.count / 2] }
         let m = median(rooms)
-        return NightEstimate(room: m, spread: median(rooms.map { abs($0 - m) }), tau: median(taus),
-                             sensors: rooms.count)
+        return NightEstimate(room: m, spread: median(rooms.map { abs($0 - m) }),
+                             tau: taus.isEmpty ? nil : median(taus), sensors: rooms.count, settled: settled)
+    }
+
+    /// The level of a sensor that has stopped cooling: the mean of its readings over the
+    /// last `window` seconds, if they stay within `tolerance` °C of each other. `nil` if the
+    /// readings are too few or too short to tell, or still moving.
+    ///
+    /// Defaults: 2 h covers ~8 DarkWake readings; 0.5 °C allows the 0.1 °C sensor steps and
+    /// a slowly drifting room, while a sensor still cooling with τ ≤ 2 h (amplitude ≥ 1 °C)
+    /// moves more than that.
+    public static func settledLevel(_ pts: [(t: Double, value: Double)], window: Double = 7200,
+                                    tolerance: Double = 0.5, minPoints: Int = 4) -> Double? {
+        guard let first = pts.first, let last = pts.last, last.t - first.t >= window else { return nil }
+        let tail = pts.filter { $0.t >= last.t - window }.map(\.value)
+        guard tail.count >= minPoints, let lo = tail.min(), let hi = tail.max(), hi - lo <= tolerance else { return nil }
+        return tail.reduce(0, +) / Double(tail.count)
     }
 }
