@@ -27,6 +27,10 @@ All notable changes to thermac are listed here. The format follows
   duplicate app appears in Spotlight or Launchpad.
 
 ### Fixed
+- **Cold nights are no longer dropped.** When the Mac cooled to room temperature within
+  the first hour of sleep, no cooling curve was left to fit and the night was ignored, so
+  the next day stayed anchored to an older, warmer night. Sensors that have already
+  settled now contribute their settled level.
 - README screenshots now render on GitHub's dark theme.
 - Tests build with older Swift compilers on CI.
 

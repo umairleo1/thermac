@@ -115,19 +115,21 @@ itself: a plain cool-down fit ends up 8–10 °C too warm.
 
 ## Accuracy
 
-Honest numbers, measured so far on **one Mac** (MacBook Pro, M4 Pro) over **three nights**,
+Honest numbers, measured so far on **one Mac** (MacBook Pro, M4 Pro) over **six nights**,
 without a reference thermometer:
 
 | Check | Result |
 |---|---|
-| Overnight estimate: agreement between ~27 independent sensors | ± 0.14–0.23 °C |
-| Overnight estimate vs. sensor readings at wake-up after long sleeps | within 0.1 °C |
-| Live estimate: predicting the next night's value at the end of a day spent in one place | −0.18 °C (1 day so far) |
-| Live estimate through the day vs. the overnight reference (at home) | 0.53 °C RMS, 0.1 °C jitter per 5 min |
+| Overnight estimate: agreement between ~27 independent sensors | ± 0.14–0.24 °C |
+| Overnight estimate vs. sensor readings at wake-up after long sleeps | within 0.2 °C |
+| Live estimate: predicting the next night's value at the end of a day spent in one place | 0.8 °C typical, 1.4 °C worst (4 days) |
+| Live estimate through the day vs. the overnight reference (at home) | 0.66 °C RMS, 0.1 °C jitter per 5 min |
 | Simulation with a known room temperature (realistic noise, 12 random scenarios) | within 0.2 °C |
 
 **Known error sources:** heavy charging and the first hour after waking cause temporary
-errors of 1–3 °C. When you carry the Mac somewhere else with the lid closed (e.g. to work),
+errors of 1–3 °C. When the room cools during the day (heating off, window open), the
+estimate follows slowly and can read up to ~1.5 °C warm until the next night corrects it.
+When you carry the Mac somewhere else with the lid closed (e.g. to work),
 thermac treats the room as unknown again and re-converges over the next hour or two. The ± shown in the app accounts for
 this. Results from other Macs, and comparisons with real thermometers, are very welcome;
 see [Contributing](#contributing).
